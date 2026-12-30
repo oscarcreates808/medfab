@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="MedFab blends Anki-style spaced repetition for medical students with Old School RuneScape mining, crafting, and AI GPU chip fabrication." />
+  <title>MedFab — Med School Grind</title>
+
+  <!-- PWA & iOS Home Screen -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MedFab" />
+  <meta name="theme-color" content="#14161a" />
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Compact Status Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon.svg" alt="MedFab icon" class="brand-icon" width="28" height="28" />
+        <div class="brand-text">
+          <h1>MedFab</h1>
+          <span class="brand-sub" id="rack-tflops-badge">0 TFLOPS</span>
+        </div>
+      </div>
+
+      <div class="topbar-stats">
+        <div class="stat-pill" title="Total level across all skills">
+          <span class="stat-label">LVL</span>
+          <span class="stat-value mono" id="total-level">7</span>
+        </div>
+        <div class="stat-pill" title="Current review streak">
+          <span class="stat-label">STREAK</span>
+          <span class="stat-value mono gold" id="session-streak">0</span>
+        </div>
+        <button class="icon-btn" id="sound-toggle" type="button" aria-label="Toggle sound effects" title="Toggle sound">
+          <span id="sound-icon">♪</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="main-content">
+      <!-- ── TAB 1: GRIND (STUDY) ── -->
+      <section id="tab-grind" class="tab-panel active" aria-label="Study and grind">
+        <!-- Live Mining / Fab Scene -->
+        <div class="scene-card">
+          <div class="scene-header">
+            <div class="scene-title-wrap">
+              <span class="scene-eyebrow" id="scene-tier-label">TIER 1 NODE</span>
+              <h2 class="scene-title" id="scene-node-name">Copper Vein</h2>
+            </div>
+            <div class="node-switcher" id="node-switcher" role="group" aria-label="Select mining node"></div>
+          </div>
+
+          <div class="scene-viewport">
+            <canvas id="scene-canvas" width="680" height="176" aria-label="Animated mining and chip fabrication scene"></canvas>
+            <div class="floating-layer" id="floating-layer" aria-hidden="true"></div>
+          </div>
+
+          <div class="daily-strip">
+            <div class="daily-meta">
+              <span id="daily-label">Daily Grind: <strong>0 / 20</strong></span>
+              <span class="mono muted" id="due-count-label">42 due</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill gold-fill" id="daily-progress-fill" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Skill Filter Row -->
+        <div class="filter-strip" id="skill-filter-strip" role="tablist" aria-label="Filter cards by organ system"></div>
+
+        <!-- Flashcard Stage -->
+        <div class="flashcard-stage" id="flashcard-stage">
+          <div class="card-panel" id="study-card">
+            <div class="card-meta">
+              <div class="card-skill-tag" id="card-skill-tag">
+                <span id="card-skill-symbol">♥</span>
+                <span id="card-skill-name">Cardiology</span>
+                <span class="mono card-skill-lvl" id="card-skill-lvl">Lv. 1</span>
+              </div>
+              <div class="card-badges">
+                <span class="state-chip" id="card-state-chip">NEW</span>
+                <span class="mono muted due-hint" id="card-ease-hint">Ease 2.50</span>
+              </div>
+            </div>
+
+            <div class="card-body" id="card-body" tabindex="0" role="button" aria-label="Flip flashcard">
+              <p class="card-question" id="card-question">Loading your high-yield queue…</p>
+
+              <div class="card-answer-wrap hidden" id="card-answer-wrap">
+                <div class="answer-divider"></div>
+                <p class="card-answer" id="card-answer"></p>
+                <div class="pearl-box hidden" id="card-pearl-box">
+                  <span class="pearl-label">Clinical Pearl</span>
+                  <p id="card-pearl-text"></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-actions">
+              <button class="btn-primary reveal-btn" id="reveal-btn" type="button">
+                Show Answer <span class="kbd-hint">Space</span>
+              </button>
+
+              <div class="rating-grid hidden" id="rating-grid">
+                <button class="rate-btn rate-again" data-rating="1" type="button">
+                  <span class="rate-name">Again</span>
+                  <span class="rate-int mono" id="int-1">2m</span>
+                </button>
+                <button class="rate-btn rate-hard" data-rating="2" type="button">
+                  <span class="rate-name">Hard</span>
+                  <span class="rate-int mono" id="int-2">12h</span>
+                </button>
+                <button class="rate-btn rate-good" data-rating="3" type="button">
+                  <span class="rate-name">Good</span>
+                  <span class="rate-int mono" id="int-3">1d</span>
+                </button>
+                <button class="rate-btn rate-easy" data-rating="4" type="button">
+                  <span class="rate-name">Easy</span>
+                  <span class="rate-int mono" id="int-4">4d</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Empty / All Caught Up State -->
+          <div class="empty-state hidden" id="queue-empty">
+            <div class="empty-icon">◎</div>
+            <h3>Shift Complete!</h3>
+            <p id="empty-desc">All due cards in this system are mined out. Check back later, craft in the Fab Lab, or run bonus practice.</p>
+            <div class="empty-actions">
+              <button class="btn-primary" id="practice-ahead-btn" type="button">Practice Ahead</button>
+              <button class="btn-secondary" id="jump-fab-btn" type="button">Open Fab Lab</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Loot Log -->
+        <div class="loot-ticker" aria-live="polite">
+          <span class="ticker-label">DROP LOG</span>
+          <div class="ticker-items" id="loot-ticker-items">
+            <span class="muted">Grade a card to swing the pickaxe and roll your first drop.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── TAB 2: SKILLS (OSRS Lv. 1–99) ── -->
+      <section id="tab-skills" class="tab-panel" aria-label="Skills progression">
+        <div class="panel-intro">
+          <div>
+            <h2>Skills</h2>
+            <p class="muted">OSRS-style exponential curve. Early levels pop fast; Lv. 99 is true attending-tier mastery.</p>
+          </div>
+          <div class="total-summary">
+            <div class="summary-num mono" id="skills-total-level">7 / 693</div>
+            <div class="summary-sub mono muted" id="skills-total-xp">0 Total XP</div>
+          </div>
+        </div>
+
+        <div class="skills-grid" id="skills-grid"></div>
+
+        <div class="stats-banner">
+          <div class="metric-tile">
+            <span class="metric-label">Cards Graded</span>
+            <span class="metric-value mono" id="stat-total-reviews">0</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Mature Cards</span>
+            <span class="metric-value mono gold" id="stat-mature-cards">0</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Best Streak</span>
+            <span class="metric-value mono" id="stat-best-streak">0</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Daily Days</span>
+            <span class="metric-value mono cyan" id="stat-day-streak">0</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── TAB 3: FAB LAB (BANK, RACK, RECIPES, LOG) ── -->
+      <section id="tab-fab" class="tab-panel" aria-label="Fab Lab and GPU rack">
+        <!-- AI Medical Compute Rack -->
+        <div class="rack-card">
+          <div class="rack-header">
+            <div>
+              <span class="scene-eyebrow">AI MEDICAL CLUSTER</span>
+              <h2>Compute Rack</h2>
+            </div>
+            <div class="rack-power">
+              <span class="mono gold rack-tflops" id="rack-tflops-big">0</span>
+              <span class="muted tiny">TFLOPS</span>
+            </div>
+          </div>
+          <div class="rack-slots" id="rack-slots" aria-label="8 GPU rack slots"></div>
+          <p class="rack-caption muted" id="rack-caption">Craft GPUs below to populate your 8-slot AI diagnostics rack.</p>
+        </div>
+
+        <!-- Bank Inventory -->
+        <div class="section-block">
+          <div class="section-head">
+            <h3>Bank</h3>
+            <span class="mono muted tiny" id="bank-total-items">0 items</span>
+          </div>
+          <div class="bank-grid" id="bank-grid"></div>
+        </div>
+
+        <!-- Crafting / Fabrication Recipes -->
+        <div class="section-block">
+          <div class="section-head">
+            <h3>Fabrication Recipes</h3>
+            <span class="mono cyan tiny" id="fab-level-tag">Fabcraft Lv. 1</span>
+          </div>
+          <div class="recipe-list" id="recipe-list"></div>
+        </div>
+
+        <!-- Collection Log -->
+        <div class="section-block">
+          <div class="section-head">
+            <h3>Collection Log</h3>
+            <span class="mono gold tiny" id="clog-progress">0 / 6</span>
+          </div>
+          <div class="clog-grid" id="clog-grid"></div>
+        </div>
+      </section>
+
+      <!-- ── TAB 4: DECKS & SETTINGS ── -->
+      <section id="tab-decks" class="tab-panel" aria-label="Decks and import">
+        <div class="panel-intro">
+          <div>
+            <h2>Decks &amp; Import</h2>
+            <p class="muted">Starts with 42 high-yield USMLE cards. Add your own or paste TSV/CSV exports straight from Anki.</p>
+          </div>
+          <span class="mono muted" id="decks-total-cards">42 cards</span>
+        </div>
+
+        <!-- Add Single Card -->
+        <div class="form-card">
+          <h3>Add Custom Card</h3>
+          <form id="add-card-form" class="stack-form">
+            <div class="field-row">
+              <label for="new-card-skill">Organ System (Skill)</label>
+              <select id="new-card-skill"></select>
+            </div>
+            <div class="field-row">
+              <label for="new-card-front">Question (Front)</label>
+              <textarea id="new-card-front" rows="2" placeholder="e.g., First-line treatment for acute gout flare in CKD?" required></textarea>
+            </div>
+            <div class="field-row">
+              <label for="new-card-back">Answer (Back)</label>
+              <textarea id="new-card-back" rows="2" placeholder="e.g., Oral corticosteroids (avoid NSAIDs in CKD)." required></textarea>
+            </div>
+            <div class="field-row">
+              <label for="new-card-pearl">Clinical Pearl (optional)</label>
+              <input id="new-card-pearl" type="text" placeholder="e.g., Colchicine also requires renal dose reduction." />
+            </div>
+            <button class="btn-primary" type="submit">Add to Deck</button>
+          </form>
+        </div>
+
+        <!-- Bulk Import CSV/TSV -->
+        <div class="form-card">
+          <h3>Import Anki TSV / CSV</h3>
+          <p class="muted tiny">Format per line: <code>front[tab or comma]back[optional: skill][optional: pearl]</code></p>
+          <div class="field-row">
+            <label for="import-default-skill">Default Skill (when line has no skill)</label>
+            <select id="import-default-skill"></select>
+          </div>
+          <div class="field-row">
+            <label for="import-text">Paste cards</label>
+            <textarea id="import-text" rows="4" placeholder="What enzyme does statin inhibit?&#9;HMG-CoA reductase&#9;pharm&#9;Check LFTs if symptomatic"></textarea>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" id="import-btn" type="button">Import Pasted Cards</button>
+            <label class="btn-secondary file-label" for="import-file">Upload File</label>
+            <input id="import-file" type="file" accept=".csv,.tsv,.txt" hidden />
+          </div>
+          <p class="form-msg" id="import-msg"></p>
+        </div>
+
+        <!-- Settings & Backup -->
+        <div class="form-card">
+          <h3>Study Settings &amp; Backup</h3>
+          <div class="field-row inline-row">
+            <label for="daily-goal-input">Daily Grind Goal (cards)</label>
+            <input id="daily-goal-input" type="number" min="5" max="200" step="5" value="20" class="num-input mono" />
+          </div>
+          <div class="btn-row">
+            <button class="btn-secondary" id="export-btn" type="button">Export JSON Backup</button>
+            <button class="btn-danger" id="reset-arm-btn" type="button">Reset Progress</button>
+          </div>
+          <div class="confirm-bar hidden" id="reset-confirm-bar">
+            <span>Erase all XP, bank items, GPUs, and card progress?</span>
+            <div class="btn-row">
+              <button class="btn-danger" id="reset-confirm-btn" type="button">Yes, Reset</button>
+              <button class="btn-secondary" id="reset-cancel-btn" type="button">Cancel</button>
+            </div>
+          </div>
+          <p class="muted tiny ios-tip">
+            <strong>Install on iPhone:</strong> Open in Safari → Share → <em>Add to Home Screen</em> for full-screen offline play.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Toast Notification Stack -->
+    <div class="toast-host" id="toast-host" aria-live="polite"></div>
+
+    <!-- Bottom App Navigation (iPhone-first) -->
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button class="nav-btn active" data-tab="grind" type="button">
+        <span class="nav-icon">⛏</span>
+        <span class="nav-label">Grind</span>
+      </button>
+      <button class="nav-btn" data-tab="skills" type="button">
+        <span class="nav-icon">◈</span>
+        <span class="nav-label">Skills</span>
+      </button>
+      <button class="nav-btn" data-tab="fab" type="button">
+        <span class="nav-icon">⬔</span>
+        <span class="nav-label">Fab Lab</span>
+        <span class="nav-dot hidden" id="fab-ready-dot"></span>
+      </button>
+      <button class="nav-btn" data-tab="decks" type="button">
+        <span class="nav-icon">▤</span>
+        <span class="nav-label">Decks</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="./cards.js"></script>
+  <script src="./game.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

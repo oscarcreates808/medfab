@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MedFab">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1d2129"/>
+      <stop offset="100%" stop-color="#111317"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f5d27a"/>
+      <stop offset="100%" stop-color="#c9932e"/>
+    </linearGradient>
+    <linearGradient id="silicon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7fd7e8"/>
+      <stop offset="100%" stop-color="#3a8ea3"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Chip pins -->
+  <g fill="#c9932e">
+    <rect x="156" y="76" width="22" height="44" rx="6"/>
+    <rect x="202" y="76" width="22" height="44" rx="6"/>
+    <rect x="248" y="76" width="22" height="44" rx="6"/>
+    <rect x="294" y="76" width="22" height="44" rx="6"/>
+    <rect x="340" y="76" width="22" height="44" rx="6"/>
+
+    <rect x="156" y="392" width="22" height="44" rx="6"/>
+    <rect x="202" y="392" width="22" height="44" rx="6"/>
+    <rect x="248" y="392" width="22" height="44" rx="6"/>
+    <rect x="294" y="392" width="22" height="44" rx="6"/>
+    <rect x="340" y="392" width="22" height="44" rx="6"/>
+
+    <rect x="76" y="156" width="44" height="22" rx="6"/>
+    <rect x="76" y="202" width="44" height="22" rx="6"/>
+    <rect x="76" y="248" width="44" height="22" rx="6"/>
+    <rect x="76" y="294" width="44" height="22" rx="6"/>
+    <rect x="76" y="340" width="44" height="22" rx="6"/>
+
+    <rect x="392" y="156" width="44" height="22" rx="6"/>
+    <rect x="392" y="202" width="44" height="22" rx="6"/>
+    <rect x="392" y="248" width="44" height="22" rx="6"/>
+    <rect x="392" y="294" width="44" height="22" rx="6"/>
+    <rect x="392" y="340" width="44" height="22" rx="6"/>
+  </g>
+  <!-- Chip package -->
+  <rect x="114" y="114" width="284" height="284" rx="34" fill="#232832" stroke="url(#gold)" stroke-width="10"/>
+  <!-- Inner silicon die -->
+  <rect x="158" y="158" width="196" height="196" rx="20" fill="#131820" stroke="url(#silicon)" stroke-width="6"/>
+  <!-- Medical cross + circuit trace -->
+  <rect x="234" y="192" width="44" height="128" rx="10" fill="url(#gold)"/>
+  <rect x="192" y="234" width="128" height="44" rx="10" fill="url(#gold)"/>
+  <circle cx="256" cy="256" r="14" fill="#131820"/>
+  <circle cx="256" cy="256" r="7" fill="url(#silicon)"/>
+</svg>

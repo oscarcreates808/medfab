@@ -1,0 +1,19 @@
+{
+  "name": "MedFab — Med School Grind",
+  "short_name": "MedFab",
+  "description": "Anki-style spaced repetition meets Old School RuneScape mining and AI GPU fabrication for medical students.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#14161a",
+  "theme_color": "#14161a",
+  "categories": ["education", "medical", "games"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
