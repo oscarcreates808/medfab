@@ -1,7 +1,10 @@
 /**
- * MedFab App Controller
- * Connects SM-2 spaced repetition, animated Canvas mining/fab scene,
- * Web Audio chimes, Skills, Bank, AI Compute Rack, Collection Log, and CSV/TSV import.
+ * MedFab v2 App Controller
+ * - Pixel-art node backdrops with animated miner character & cleanroom litho arm
+ * - Ambient motes, sparks, hit-stop, screen shake, OSRS level-up banner & fireworks
+ * - Cloze deletion rendering ({{c1::answer}})
+ * - SM-2 spaced repetition with fair anti-spam XP & High-Yield Vein mature bonus
+ * - AI Compute Rack milestones, Bank, Crafting, Collection Log, Card Browser & TSV/CSV Import
  */
 (() => {
   'use strict';
@@ -42,21 +45,20 @@
   function playSfx(kind) {
     if (!state.sound) return;
     if (kind === 'flip') {
-      playTone(320, 0.055, 'sine', 0.04);
+      playTone(330, 0.055, 'sine', 0.04);
     } else if (kind === 'miss') {
       playTone(185, 0.12, 'sawtooth', 0.045);
-      playTone(150, 0.14, 'sawtooth', 0.035, 0.06);
+      playTone(148, 0.15, 'sawtooth', 0.035, 0.06);
     } else if (kind === 'strike') {
-      playTone(540, 0.07, 'triangle', 0.075);
-      playTone(810, 0.09, 'sine', 0.055, 0.035);
+      playTone(540, 0.07, 'triangle', 0.08);
+      playTone(820, 0.09, 'sine', 0.06, 0.035);
     } else if (kind === 'rare') {
-      playTone(523.25, 0.14, 'triangle', 0.08, 0);
-      playTone(659.25, 0.14, 'triangle', 0.08, 0.07);
-      playTone(783.99, 0.16, 'triangle', 0.08, 0.14);
-      playTone(1046.5, 0.28, 'sine', 0.09, 0.21);
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        playTone(f, i === 3 ? 0.28 : 0.14, 'triangle', 0.085, i * 0.07);
+      });
     } else if (kind === 'levelup') {
-      [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        playTone(f, i === 4 ? 0.36 : 0.14, 'triangle', 0.09, i * 0.075);
+      [392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        playTone(f, i === 5 ? 0.42 : 0.14, 'triangle', 0.09, i * 0.075);
       });
     } else if (kind === 'craft') {
       playTone(260, 0.08, 'square', 0.04, 0);
@@ -77,13 +79,13 @@
     const bank = {};
     DATA.ITEMS.forEach(i => { bank[i.id] = 0; });
     return {
-      version: 1,
+      version: 2,
       skillsXp,
       bank,
-      rack: Array(8).fill(null), // 8 GPU slots
-      collectionLog: {},         // itemId -> timestamp
+      rack: Array(8).fill(null),
+      collectionLog: {},
       customCards: [],
-      cardProgress: {},          // cardId -> SM-2 progress
+      cardProgress: {},
       activeNode: 'copper_vein',
       activeSkillFilter: 'all',
       dailyGoal: 20,
@@ -131,14 +133,13 @@
   let practiceAhead = false;
   let currentCard = null;
   let answerRevealed = false;
-  let sessionCredit = {}; // anti-spam: cardId -> count graded this session
+  let sessionCredit = {};
+  let levelUpTimer = null;
 
   function saveState() {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage quota issues gracefully
-    }
+    } catch {}
   }
 
   function allCards() {
@@ -154,10 +155,7 @@
   }
 
   function rackTflops() {
-    return state.rack.reduce((sum, gpuId) => {
-      if (!gpuId) return sum;
-      return sum + (DATA.ITEM_MAP[gpuId]?.tflops || 0);
-    }, 0);
+    return state.rack.reduce((sum, gpuId) => sum + (gpuId ? (DATA.ITEM_MAP[gpuId]?.tflops || 0) : 0), 0);
   }
 
   function getDueCards(skillFilter = 'all') {
@@ -167,7 +165,6 @@
       const p = state.cardProgress[c.id];
       return !p || !p.dueAt || p.dueAt <= now;
     });
-    // Prioritize learning retries, then due reviews, then new cards (shuffled softly)
     due.sort((a, b) => {
       const pa = state.cardProgress[a.id];
       const pb = state.cardProgress[b.id];
@@ -194,10 +191,15 @@
     return null;
   }
 
-  // ── DOM References ──
   const $ = (id) => document.getElementById(id);
 
-  // ── Toast & Floating Popups ──
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  // ── Toasts, Floating XP & Level-Up Banner ──
   function showToast(msg, kind = 'gold') {
     const host = $('toast-host');
     const el = document.createElement('div');
@@ -218,211 +220,399 @@
     setTimeout(() => el.remove(), 1400);
   }
 
-  // ── Animated Canvas Scene (OSRS Mining / Silicon Litho) ──
+  function showLevelUpBanner(skillName, level) {
+    const banner = $('levelup-banner');
+    $('lvlup-text').textContent = `${skillName} is now Level ${level}!`;
+    banner.classList.remove('hidden');
+    clearTimeout(levelUpTimer);
+    levelUpTimer = setTimeout(() => banner.classList.add('hidden'), 3200);
+    spawnFireworks();
+  }
+
+  // ── Preload Pixel-Art Node Backdrops ──
+  const bgImages = {};
+  DATA.NODES.forEach(n => {
+    if (!n.bg) return;
+    const img = new Image();
+    img.src = n.bg;
+    bgImages[n.id] = img;
+  });
+
+  // ── Animated Canvas Scene (Pixel-Art Backdrop + Miner / Cleanroom Arm) ──
   const canvas = $('scene-canvas');
   const ctx = canvas.getContext('2d');
   const particles = [];
-  let swingAnim = 0;      // 1 -> 0 sharp strike impulse
+  const motes = Array.from({ length: 18 }, () => ({
+    x: Math.random() * 760,
+    y: Math.random() * 210,
+    r: 1 + Math.random() * 1.8,
+    sp: 0.18 + Math.random() * 0.42,
+    phase: Math.random() * Math.PI * 2
+  }));
+
+  let swingAnim = 0;
   let flashAlpha = 0;
   let animTime = 0;
+  let shakeMag = 0;
 
-  function triggerStrike(color, burst = 14) {
+  function triggerStrike(color, burst = 18) {
     swingAnim = 1;
-    flashAlpha = 0.35;
-    const cx = canvas.width * 0.52;
-    const cy = canvas.height * 0.58;
+    flashAlpha = 0.36;
+    shakeMag = 5;
+    const cx = canvas.width * 0.56;
+    const cy = canvas.height * 0.64;
     for (let i = 0; i < burst; i++) {
-      const ang = -Math.PI * (0.1 + Math.random() * 0.8);
-      const spd = 1.6 + Math.random() * 4.4;
+      const ang = -Math.PI * (0.08 + Math.random() * 0.84);
+      const spd = 2.0 + Math.random() * 5.2;
       particles.push({
-        x: cx + (Math.random() - 0.5) * 28,
-        y: cy + (Math.random() - 0.5) * 16,
+        x: cx + (Math.random() - 0.5) * 32,
+        y: cy + (Math.random() - 0.5) * 18,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 0.8,
-        size: 2.5 + Math.random() * 4,
+        vy: Math.sin(ang) * spd - 1.0,
+        size: 3 + Math.random() * 4.2,
         life: 1,
-        color: Math.random() < 0.25 ? '#fff3cc' : color
+        gravity: 0.18,
+        color: Math.random() < 0.28 ? '#fff6d6' : color
       });
     }
+  }
+
+  function spawnFireworks() {
+    const colors = ['#f5d27a', '#5ec2d6', '#7ee0a8', '#ff9e7d', '#fff6d6'];
+    [0.28, 0.52, 0.76].forEach(rx => {
+      const fx = canvas.width * rx;
+      const fy = canvas.height * (0.28 + Math.random() * 0.22);
+      for (let i = 0; i < 16; i++) {
+        const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.15;
+        const spd = 1.6 + Math.random() * 3.8;
+        particles.push({
+          x: fx,
+          y: fy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          size: 3 + Math.random() * 2.5,
+          life: 1.2,
+          gravity: 0.05,
+          color: colors[Math.floor(Math.random() * colors.length)]
+        });
+      }
+    });
+  }
+
+  function drawCoverImage(img, w, h) {
+    if (!img || !img.complete || img.naturalWidth === 0) {
+      ctx.fillStyle = '#14171d';
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+    const scale = Math.max(w / iw, h / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  }
+
+  function drawMiner(x, y, node, bob, strikeAngle) {
+    ctx.save();
+    ctx.translate(x, y + bob);
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    ctx.beginPath();
+    ctx.ellipse(2, 26, 26, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Boots
+    ctx.fillStyle = '#2a221c';
+    ctx.fillRect(-13, 16, 10, 10);
+    ctx.fillRect(4, 16, 10, 10);
+
+    // Pants
+    ctx.fillStyle = '#24303e';
+    ctx.fillRect(-12, 2, 24, 16);
+
+    // Med-scrubs teal tunic + leather mining belt
+    ctx.fillStyle = '#2f7f8c';
+    ctx.fillRect(-15, -24, 30, 28);
+    ctx.fillStyle = '#3ca1b0';
+    ctx.fillRect(-13, -22, 12, 22);
+    // Belt + gold buckle
+    ctx.fillStyle = '#4a3525';
+    ctx.fillRect(-16, -2, 32, 6);
+    ctx.fillStyle = '#f5d27a';
+    ctx.fillRect(-3, -3, 7, 8);
+    // Tiny stethoscope loop
+    ctx.strokeStyle = '#cfd6e2';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -18, 7, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+
+    // Head
+    ctx.fillStyle = '#e7c19e';
+    ctx.fillRect(-11, -46, 22, 22);
+    // Crisp eye
+    ctx.fillStyle = '#181a1f';
+    ctx.fillRect(4, -36, 4, 4);
+
+    // Miner Helmet (gold-accented!)
+    ctx.fillStyle = node.tier >= 3 ? '#e2b24f' : '#c9932e';
+    ctx.beginPath();
+    ctx.roundRect(-14, -56, 28, 14, [8, 8, 2, 2]);
+    ctx.fill();
+    ctx.fillStyle = '#9c6e1b';
+    ctx.fillRect(-16, -44, 33, 5);
+    // Headlamp glow cone
+    ctx.fillStyle = '#fff5c0';
+    ctx.fillRect(9, -51, 5, 5);
+    const beam = ctx.createLinearGradient(14, -48, 118, -16);
+    beam.addColorStop(0, 'rgba(255, 244, 190, 0.24)');
+    beam.addColorStop(1, 'rgba(255, 244, 190, 0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(14, -52);
+    ctx.lineTo(128, -76);
+    ctx.lineTo(128, 16);
+    ctx.lineTo(14, -44);
+    ctx.closePath();
+    ctx.fill();
+
+    // Arm + Pickaxe pivot
+    ctx.save();
+    ctx.translate(6, -15);
+    const idleAngle = -0.58 + Math.sin(animTime * 2.4) * 0.08 + (answerRevealed ? -0.34 : 0);
+    ctx.rotate(idleAngle + strikeAngle);
+    // Sleeve + hand
+    ctx.fillStyle = '#3ca1b0';
+    ctx.fillRect(-5, -4, 18, 9);
+    ctx.fillStyle = '#e7c19e';
+    ctx.fillRect(11, -3, 8, 8);
+    // Wooden handle
+    ctx.fillStyle = '#8b5e34';
+    ctx.fillRect(12, -52, 8, 56);
+    ctx.fillStyle = '#b47f4c';
+    ctx.fillRect(13, -52, 3, 56);
+    // Pickaxe head (upgrades color with tier!)
+    ctx.fillStyle = node.tier === 3 ? '#f5d27a' : node.tier === 2 ? '#9ee8ff' : '#d6dde8';
+    ctx.strokeStyle = '#181c24';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-10, -45);
+    ctx.quadraticCurveTo(16, -64, 44, -42);
+    ctx.lineTo(38, -33);
+    ctx.quadraticCurveTo(16, -49, -5, -36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawOreNode(cx, cy, node, shakeX) {
+    ctx.save();
+    ctx.translate(cx + shakeX, cy);
+
+    // Contact shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+    ctx.beginPath();
+    ctx.ellipse(0, 26, 76, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft node glow
+    const glow = ctx.createRadialGradient(0, -4, 10, 0, -4, 92);
+    glow.addColorStop(0, `${node.accent}44`);
+    glow.addColorStop(1, 'transparent');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, -4, 92, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Chunky RPG rock body
+    ctx.fillStyle = '#323742';
+    ctx.strokeStyle = '#15181e';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-66, 26);
+    ctx.lineTo(-56, -24);
+    ctx.lineTo(-18, -50);
+    ctx.lineTo(28, -42);
+    ctx.lineTo(62, -10);
+    ctx.lineTo(68, 26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Light face
+    ctx.fillStyle = '#444b5a';
+    ctx.beginPath();
+    ctx.moveTo(-56, -24);
+    ctx.lineTo(-18, -50);
+    ctx.lineTo(8, -24);
+    ctx.lineTo(-12, 24);
+    ctx.lineTo(-64, 24);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark facet
+    ctx.fillStyle = '#242933';
+    ctx.beginPath();
+    ctx.moveTo(28, -42);
+    ctx.lineTo(62, -10);
+    ctx.lineTo(68, 26);
+    ctx.lineTo(10, 26);
+    ctx.lineTo(8, -16);
+    ctx.closePath();
+    ctx.fill();
+
+    // Gleaming ore crystals / veins
+    const shimmer = 0.8 + Math.sin(animTime * 3.5) * 0.2;
+    ctx.globalAlpha = Math.min(1, shimmer + flashAlpha);
+    ctx.fillStyle = node.accent;
+    ctx.strokeStyle = '#fff5cf';
+    ctx.lineWidth = 1;
+    const seams = [
+      [[-42, -4], [-22, -22], [-10, -4], [-28, 12]],
+      [[-2, -32], [22, -26], [16, -6], [-4, -12]],
+      [[24, 0], [46, 2], [40, 20], [18, 16]],
+      [[-18, 8], [4, 6], [0, 20], [-22, 19]]
+    ];
+    seams.forEach(poly => {
+      ctx.beginPath();
+      poly.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function drawCleanroomStage(cx, cy, shakeX) {
+    ctx.save();
+    ctx.translate(cx + shakeX, cy);
+
+    // Glowing wafer pedestal
+    ctx.fillStyle = 'rgba(94, 194, 214, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, 26, 86, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#1c232d';
+    ctx.strokeStyle = '#e2b24f';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 18, 72, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 300mm Silicon wafer disc
+    ctx.fillStyle = '#182b3b';
+    ctx.strokeStyle = '#8be0f0';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 62, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pulsing etched die grid
+    ctx.strokeStyle = `rgba(140, 232, 255, ${0.42 + Math.sin(animTime * 2.8) * 0.18})`;
+    ctx.lineWidth = 1.2;
+    for (let gx = -38; gx <= 38; gx += 15) {
+      ctx.beginPath();
+      ctx.moveTo(gx, -4);
+      ctx.lineTo(gx, 24);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(-48, 6);
+    ctx.lineTo(48, 6);
+    ctx.moveTo(-42, 16);
+    ctx.lineTo(42, 16);
+    ctx.stroke();
+
+    // Overhead EUV Lithography Laser Gantry
+    const beamX = Math.sin(animTime * (answerRevealed ? 4.8 : 1.7)) * 34;
+    ctx.fillStyle = '#2d3544';
+    ctx.strokeStyle = '#e2b24f';
+    ctx.lineWidth = 2;
+    ctx.fillRect(beamX - 24, -108, 48, 22);
+    ctx.strokeRect(beamX - 24, -108, 48, 22);
+
+    // Laser glow
+    const beamAlpha = swingAnim > 0 ? 1 : (answerRevealed ? 0.85 : 0.48 + Math.sin(animTime * 4) * 0.15);
+    ctx.strokeStyle = swingAnim > 0 ? '#ffffff' : `rgba(127, 225, 245, ${beamAlpha})`;
+    ctx.lineWidth = swingAnim > 0 ? 6 : 3;
+    ctx.beginPath();
+    ctx.moveTo(beamX, -86);
+    ctx.lineTo(beamX, 10);
+    ctx.stroke();
+
+    // Spot glint on wafer
+    ctx.fillStyle = '#e8fbff';
+    ctx.beginPath();
+    ctx.arc(beamX, 10, swingAnim > 0 ? 8 : 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
   }
 
   function drawScene() {
     animTime += 0.025;
     swingAnim = Math.max(0, swingAnim - 0.055);
-    flashAlpha = Math.max(0, flashAlpha - 0.03);
+    flashAlpha = Math.max(0, flashAlpha - 0.032);
+    shakeMag = Math.max(0, shakeMag - 0.38);
 
     const w = canvas.width;
     const h = canvas.height;
     const node = DATA.NODE_MAP[state.activeNode] || DATA.NODES[0];
+    const shakeX = shakeMag > 0.2 ? (Math.random() - 0.5) * shakeMag * 2 : 0;
 
-    // Backdrop gradient
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    // 1. Draw bespoke pixel-art backdrop
+    ctx.save();
+    ctx.translate(shakeX * 0.4, 0);
+    drawCoverImage(bgImages[node.id], w, h);
+    ctx.restore();
+
+    // 2. Ambient floating dust/sparkle motes
+    motes.forEach(m => {
+      m.y -= m.sp;
+      if (m.y < 10) { m.y = h - 20; m.x = Math.random() * w; }
+      const alpha = 0.25 + Math.sin(animTime * 2 + m.phase) * 0.2;
+      ctx.fillStyle = node.id === 'cleanroom_fab'
+        ? `rgba(140, 232, 255, ${alpha})`
+        : `rgba(255, 224, 140, ${alpha})`;
+      ctx.fillRect(m.x, m.y, m.r, m.r);
+    });
+
+    // 3. Center hero node + animated character
     if (node.id === 'cleanroom_fab') {
-      bg.addColorStop(0, '#0e1720');
-      bg.addColorStop(1, '#101923');
+      drawCleanroomStage(w * 0.5, h * 0.72, shakeX);
     } else {
-      bg.addColorStop(0, '#14171d');
-      bg.addColorStop(1, '#101216');
-    }
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-
-    // Horizon / bench floor
-    ctx.fillStyle = '#1b2029';
-    ctx.fillRect(0, h - 34, w, 34);
-    ctx.strokeStyle = '#2d3442';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, h - 34);
-    ctx.lineTo(w, h - 34);
-    ctx.stroke();
-
-    // Soft ambient radial glow behind target node
-    const glow = ctx.createRadialGradient(w * 0.52, h * 0.56, 8, w * 0.52, h * 0.56, 130);
-    glow.addColorStop(0, `${node.accent}33`);
-    glow.addColorStop(1, 'transparent');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, w, h);
-
-    // Tiny background ore pillars or cleanroom columns
-    ctx.fillStyle = 'rgba(255,255,255,0.025)';
-    for (let i = 0; i < 6; i++) {
-      const bx = 46 + i * 112;
-      ctx.fillRect(bx, 22, 18, h - 56);
+      const strikeAngle = swingAnim > 0 ? Math.sin(swingAnim * Math.PI) * 1.38 : 0;
+      const bob = Math.sin(animTime * 2.8) * 2.2;
+      drawOreNode(w * 0.59, h * 0.73, node, shakeX);
+      drawMiner(w * 0.36, h * 0.74, node, bob, strikeAngle);
     }
 
-    const shakeX = swingAnim > 0.2 ? Math.sin(animTime * 48) * swingAnim * 4 : 0;
-    const cx = w * 0.52 + shakeX;
-    const cy = h * 0.6;
-
-    // Draw target node
-    if (node.id === 'cleanroom_fab') {
-      // 300mm Silicon Wafer + Die Grid
-      ctx.save();
-      ctx.translate(cx, cy - 2);
-      ctx.fillStyle = '#1e2c3a';
-      ctx.strokeStyle = '#7fd7e8';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(0, 12, 62, 22, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Die grid shimmer
-      ctx.strokeStyle = `rgba(127,215,232,${0.32 + Math.sin(animTime * 2) * 0.14})`;
-      ctx.lineWidth = 1;
-      for (let gx = -38; gx <= 38; gx += 15) {
-        ctx.beginPath();
-        ctx.moveTo(gx, -4);
-        ctx.lineTo(gx, 26);
-        ctx.stroke();
-      }
-      ctx.beginPath();
-      ctx.moveTo(-48, 8);
-      ctx.lineTo(48, 8);
-      ctx.moveTo(-42, 18);
-      ctx.lineTo(42, 18);
-      ctx.stroke();
-
-      // EUV Litho Laser beam
-      const beamAlpha = answerRevealed ? 0.85 : 0.35 + Math.sin(animTime * 4) * 0.12;
-      const beamX = Math.sin(animTime * (answerRevealed ? 4.5 : 1.4)) * 28;
-      ctx.strokeStyle = swingAnim > 0 ? '#ffffff' : `rgba(94, 194, 214, ${beamAlpha})`;
-      ctx.lineWidth = swingAnim > 0 ? 5 : 2.5;
-      ctx.beginPath();
-      ctx.moveTo(beamX * 0.4, -76);
-      ctx.lineTo(beamX, 10);
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      // Stylized OSRS Rock / Ore Vein with gleaming mineral facets
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.fillStyle = '#2a2e36';
-      ctx.strokeStyle = '#3f4552';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-66, 22);
-      ctx.lineTo(-52, -22);
-      ctx.lineTo(-14, -42);
-      ctx.lineTo(28, -36);
-      ctx.lineTo(60, -8);
-      ctx.lineTo(68, 22);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Shaded facet
-      ctx.fillStyle = '#20242b';
-      ctx.beginPath();
-      ctx.moveTo(28, -36);
-      ctx.lineTo(60, -8);
-      ctx.lineTo(68, 22);
-      ctx.lineTo(8, 22);
-      ctx.lineTo(4, -12);
-      ctx.closePath();
-      ctx.fill();
-
-      // Gleaming ore seams
-      const shimmer = 0.78 + Math.sin(animTime * 3.2) * 0.22;
-      ctx.globalAlpha = Math.min(1, shimmer + flashAlpha);
-      ctx.fillStyle = node.accent;
-      const seams = [
-        [[-36, -6], [-18, -18], [-10, -4], [-26, 8]],
-        [[4, -26], [22, -22], [18, -6], [2, -10]],
-        [[26, -2], [44, 4], [38, 16], [20, 12]],
-        [[-14, 6], [6, 4], [2, 16], [-18, 15]]
-      ];
-      seams.forEach(poly => {
-        ctx.beginPath();
-        poly.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-        ctx.closePath();
-        ctx.fill();
-      });
-      ctx.restore();
-
-      // Animated Pickaxe
-      ctx.save();
-      const pivotX = w * 0.37;
-      const pivotY = h * 0.62;
-      ctx.translate(pivotX, pivotY);
-      const idleAngle = -0.35 + Math.sin(animTime * 2.2) * 0.08 + (answerRevealed ? -0.22 : 0);
-      const strikeAngle = swingAnim > 0 ? Math.sin(swingAnim * Math.PI) * 1.15 : 0;
-      ctx.rotate(idleAngle + strikeAngle);
-
-      // Handle
-      ctx.fillStyle = '#a47548';
-      ctx.fillRect(-5, -56, 10, 68);
-      // Metal head
-      ctx.fillStyle = node.tier >= 3 ? '#f5d27a' : '#cfd6e2';
-      ctx.beginPath();
-      ctx.moveTo(-26, -50);
-      ctx.quadraticCurveTo(0, -68, 30, -46);
-      ctx.lineTo(24, -38);
-      ctx.quadraticCurveTo(0, -54, -20, -42);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Impact flash
+    // 4. Impact flash
     if (flashAlpha > 0.01) {
-      ctx.fillStyle = `rgba(255, 240, 195, ${flashAlpha * 0.4})`;
+      ctx.fillStyle = `rgba(255, 244, 204, ${flashAlpha * 0.35})`;
       ctx.fillRect(0, 0, w, h);
     }
 
-    // Particles
+    // 5. Particles & fireworks
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx;
       p.y += p.vy;
-      p.vy += 0.16;
-      p.life -= 0.028;
+      p.vy += p.gravity;
+      p.life -= 0.026;
       if (p.life <= 0) {
         particles.splice(i, 1);
         continue;
       }
-      ctx.globalAlpha = p.life;
+      ctx.globalAlpha = Math.min(1, p.life);
       ctx.fillStyle = p.color;
       ctx.fillRect(p.x, p.y, p.size, p.size);
     }
@@ -436,8 +626,7 @@
     $('total-level').textContent = totalLevel();
     $('session-streak').textContent = state.sessionStreak;
     $('rack-tflops-badge').textContent = `${rackTflops().toLocaleString()} TFLOPS`;
-    const btn = $('sound-toggle');
-    btn.classList.toggle('muted-off', !state.sound);
+    $('sound-toggle').classList.toggle('muted-off', !state.sound);
     $('sound-icon').textContent = state.sound ? '♪' : '✕';
   }
 
@@ -445,6 +634,7 @@
     const node = DATA.NODE_MAP[state.activeNode] || DATA.NODES[0];
     $('scene-tier-label').textContent = `TIER ${node.tier} NODE`;
     $('scene-node-name').textContent = node.name;
+    $('scene-node-hud').textContent = `${node.xpMult.toFixed(node.xpMult % 1 === 0 ? 1 : 2)}× XP`;
 
     const tl = totalLevel();
     const wrap = $('node-switcher');
@@ -468,10 +658,12 @@
 
   function renderDailyStrip() {
     const pct = Math.min(100, (state.dailyCount / Math.max(1, state.dailyGoal)) * 100);
-    $('daily-label').innerHTML = `Daily Grind: <strong>${state.dailyCount} / ${state.dailyGoal}</strong>`;
+    const goalDone = state.dailyCount >= state.dailyGoal;
+    $('daily-label').innerHTML = goalDone
+      ? `Daily Grind: <strong>${state.dailyCount} / ${state.dailyGoal}</strong> <span class="gold">✓ Bonus claimed</span>`
+      : `Daily Grind: <strong>${state.dailyCount} / ${state.dailyGoal}</strong>`;
     $('daily-progress-fill').style.width = `${pct}%`;
-    const dueCount = getDueCards(state.activeSkillFilter).length;
-    $('due-count-label').textContent = `${dueCount} due`;
+    $('due-count-label').textContent = `${getDueCards(state.activeSkillFilter).length} due`;
   }
 
   function renderSkillFilterStrip() {
@@ -499,8 +691,7 @@
 
     strip.appendChild(makePill('all', 'All Systems', allDue));
     DATA.STUDY_SKILLS.forEach(s => {
-      const c = getDueCards(s.id).length;
-      strip.appendChild(makePill(s.id, `${s.symbol} ${s.short}`, c));
+      strip.appendChild(makePill(s.id, `${s.symbol} ${s.short}`, getDueCards(s.id).length));
     });
   }
 
@@ -534,10 +725,15 @@
 
     const chip = $('card-state-chip');
     chip.className = `state-chip ${prog.state}`;
-    chip.textContent = practiceAhead ? 'BONUS' : prog.state.toUpperCase();
+    chip.textContent = practiceAhead ? 'BONUS' : (DATA.hasCloze(currentCard.front) ? 'CLOZE' : prog.state.toUpperCase());
 
     $('card-ease-hint').textContent = `Ease ${prog.ease.toFixed(2)}`;
-    $('card-question').textContent = currentCard.front;
+
+    if (DATA.hasCloze(currentCard.front)) {
+      $('card-question').innerHTML = DATA.formatClozeFront(currentCard.front);
+    } else {
+      $('card-question').textContent = currentCard.front;
+    }
     $('card-answer').textContent = currentCard.back;
 
     if (currentCard.pearl && currentCard.pearl.trim()) {
@@ -562,6 +758,9 @@
     if (!currentCard || answerRevealed) return;
     answerRevealed = true;
     playSfx('flip');
+    if (DATA.hasCloze(currentCard.front)) {
+      $('card-question').innerHTML = DATA.formatClozeRevealed(currentCard.front);
+    }
     $('card-answer-wrap').classList.remove('hidden');
     $('reveal-btn').classList.add('hidden');
     $('rating-grid').classList.remove('hidden');
@@ -578,12 +777,10 @@
     const beforeLvl = DATA.getLevelForXp(state.skillsXp[skill.id] || 0);
     const beforeTotalLvl = totalLevel();
 
-    // Anti-spam check: cap full XP/drop credit per card per session
     sessionCredit[card.id] = (sessionCredit[card.id] || 0) + 1;
     const isFreshCredit = sessionCredit[card.id] <= 2 && !practiceAhead;
     const xpFactor = isFreshCredit ? 1 : 0.4;
 
-    // Base XP by honest rating
     const baseMap = { 1: 14, 2: 28, 3: 38, 4: 40 };
     const streakBonus = Math.min(0.35, state.sessionStreak * 0.025);
     const gainedXp = Math.max(6, Math.round(baseMap[rating] * node.xpMult * (1 + streakBonus) * xpFactor));
@@ -592,7 +789,6 @@
     state.skillsXp[skill.id] = (state.skillsXp[skill.id] || 0) + gainedXp;
     state.totalReviews += 1;
 
-    // Daily goal & streaks
     if (rating === 1) {
       state.sessionStreak = 0;
     } else {
@@ -600,23 +796,21 @@
       if (state.sessionStreak > state.bestStreak) state.bestStreak = state.sessionStreak;
     }
     state.dailyCount += 1;
-    if (state.dailyCount === state.dailyGoal) {
-      if (state.lastGoalDate !== todayKey()) {
-        state.dayStreak += 1;
-        state.lastGoalDate = todayKey();
-        showToast(`Daily Grind Complete! +3 Gold Ore bonus!`, 'rare');
-        state.bank.gold_ore = (state.bank.gold_ore || 0) + 3;
-      }
+    if (state.dailyCount === state.dailyGoal && state.lastGoalDate !== todayKey()) {
+      state.dayStreak += 1;
+      state.lastGoalDate = todayKey();
+      state.bank.gold_ore = (state.bank.gold_ore || 0) + 3;
+      state.bank.rare_earth = (state.bank.rare_earth || 0) + 1;
+      showToast(`Daily Grind Complete! +3 Gold Ore, +1 Rare Earth!`, 'rare');
+      spawnFireworks();
     }
 
-    // Loot rolls
     const lootSummary = [];
     if (rating === 1) {
-      // Missed card gives salvage silica — keeps learning momentum positive
       state.bank.silica = (state.bank.silica || 0) + 1;
       lootSummary.push(`+1 Silica`);
       playSfx('miss');
-      triggerStrike('#df6b61', 8);
+      triggerStrike('#df6b61', 10);
       spawnFloat(`+${gainedXp} ${skill.short} XP (Calibration)`, '#f0958d', 0);
     } else {
       const drop = DATA.rollDrop(node);
@@ -624,34 +818,32 @@
       const itemObj = DATA.ITEM_MAP[drop.item];
       lootSummary.push(`+${drop.qty} ${itemObj.name}`);
 
-      // Bonus roll for matured card!
       if (justMatured) {
         state.bank.gold_ore = (state.bank.gold_ore || 0) + 2;
         state.bank.rare_earth = (state.bank.rare_earth || 0) + 1;
         lootSummary.push('+2 Gold Ore', '+1 Rare Earth');
         showToast(`HIGH-YIELD VEIN! Card matured (+2 Gold, +1 Rare Earth)`, 'rare');
         playSfx('rare');
-        triggerStrike('#f5d27a', 26);
+        triggerStrike('#f5d27a', 30);
+        spawnFireworks();
       } else {
         playSfx('strike');
-        triggerStrike(node.accent, rating === 4 ? 18 : 13);
+        triggerStrike(node.accent, rating === 4 ? 22 : 16);
       }
 
-      spawnFloat(`+${gainedXp} ${skill.short} XP`, skill.color, -32);
-      spawnFloat(`+${drop.qty} ${itemObj.name}`, itemObj.color, 44);
+      spawnFloat(`+${gainedXp} ${skill.short} XP`, skill.color, -38);
+      spawnFloat(`+${drop.qty} ${itemObj.name}`, itemObj.color, 46);
     }
 
-    // Passive Collection Log rolls
     rollCollectionLog(card, rating, justMatured);
 
-    // Check skill level up
     const afterLvl = DATA.getLevelForXp(state.skillsXp[skill.id]);
     if (afterLvl > beforeLvl) {
       playSfx('levelup');
+      showLevelUpBanner(skill.name, afterLvl);
       showToast(`LEVEL UP! ${skill.name} reached Lv. ${afterLvl}!`, 'gold');
     }
 
-    // Check new node unlocks
     const afterTotalLvl = totalLevel();
     DATA.NODES.forEach(n => {
       if (beforeTotalLvl < n.reqTotalLevel && afterTotalLvl >= n.reqTotalLevel) {
@@ -659,11 +851,9 @@
       }
     });
 
-    // Ticker entry
     state.recentLoot.unshift(`+${gainedXp} ${skill.short} XP · ${lootSummary.join(' · ')}`);
     state.recentLoot = state.recentLoot.slice(0, 10);
 
-    // Subtle card pulse
     const panel = $('study-card');
     panel.classList.remove('strike');
     void panel.offsetWidth;
@@ -688,6 +878,7 @@
       if (Math.random() < prob) {
         state.collectionLog[entry.id] = Date.now();
         playSfx('rare');
+        spawnFireworks();
         showToast(`COLLECTION LOG: ${entry.name}!`, 'rare');
       }
     });
@@ -770,12 +961,12 @@
 
     const outItem = DATA.ITEM_MAP[recipe.output];
     const beforeFab = DATA.getLevelForXp(state.skillsXp.fabcraft || 0);
+    const beforeTf = rackTflops();
     state.skillsXp.fabcraft = (state.skillsXp.fabcraft || 0) + recipe.fabXp;
     const afterFab = DATA.getLevelForXp(state.skillsXp.fabcraft);
 
     let slottedMsg = '';
     if (recipe.isGpu) {
-      // Auto-slot into empty slot or upgrade lowest-TFLOPS GPU in rack!
       const emptyIdx = state.rack.findIndex(slot => !slot);
       if (emptyIdx !== -1) {
         state.rack[emptyIdx] = recipe.output;
@@ -808,6 +999,13 @@
       showToast(`LEVEL UP! Fabcraft reached Lv. ${afterFab}!`, 'gold');
     }
 
+    const afterTf = rackTflops();
+    DATA.RACK_MILESTONES.forEach(m => {
+      if (beforeTf < m.tflops && afterTf >= m.tflops) {
+        showToast(`AI MODEL UNLOCKED: ${m.title}!`, 'rare');
+      }
+    });
+
     saveState();
     renderAll();
   }
@@ -815,10 +1013,6 @@
   function renderFabTab() {
     const tf = rackTflops();
     $('rack-tflops-big').textContent = tf.toLocaleString();
-    const filledCount = state.rack.filter(Boolean).length;
-    $('rack-caption').textContent = filledCount === 0
-      ? 'Craft GPUs below to populate your 8-slot AI diagnostics rack.'
-      : `${filledCount} / 8 bays active · Powering virtual diagnostics at ${tf.toLocaleString()} TFLOPS.`;
 
     const rackEl = $('rack-slots');
     rackEl.innerHTML = '';
@@ -836,6 +1030,24 @@
       }
       rackEl.appendChild(slot);
     });
+
+    // Rack Milestones
+    const nextMs = DATA.RACK_MILESTONES.find(m => tf < m.tflops);
+    if (nextMs) {
+      const pct = Math.min(100, (tf / nextMs.tflops) * 100);
+      $('rack-milestone-label').innerHTML = `Next AI Model: <strong>${nextMs.title}</strong>`;
+      $('rack-milestone-target').textContent = `${tf.toLocaleString()} / ${nextMs.tflops.toLocaleString()} TF`;
+      $('rack-milestone-fill').style.width = `${pct}%`;
+    } else {
+      $('rack-milestone-label').innerHTML = `<strong>All Medical AI Models Online!</strong>`;
+      $('rack-milestone-target').textContent = `${tf.toLocaleString()} TF`;
+      $('rack-milestone-fill').style.width = `100%`;
+    }
+
+    $('rack-milestone-chips').innerHTML = DATA.RACK_MILESTONES.map(m => {
+      const done = tf >= m.tflops;
+      return `<span class="ms-chip ${done ? 'done' : ''}">${m.icon} ${m.title}</span>`;
+    }).join('');
 
     // Bank
     let totalCount = 0;
@@ -920,15 +1132,64 @@
     });
   }
 
+  function renderCardBrowser() {
+    const query = ($('browser-search').value || '').trim().toLowerCase();
+    const skillFilter = $('browser-skill').value || 'all';
+    const customIds = new Set(state.customCards.map(c => c.id));
+
+    const filtered = allCards().filter(c => {
+      if (skillFilter !== 'all' && c.skill !== skillFilter) return false;
+      if (!query) return true;
+      return `${c.front} ${c.back} ${c.pearl || ''}`.toLowerCase().includes(query);
+    });
+
+    $('browser-count').textContent = `${filtered.length} shown`;
+    const list = $('browser-list');
+    list.innerHTML = '';
+
+    filtered.slice(0, 80).forEach(card => {
+      const skill = DATA.SKILL_MAP[card.skill] || DATA.STUDY_SKILLS[0];
+      const prog = state.cardProgress[card.id] || DATA.defaultProgress();
+      const isCustom = customIds.has(card.id);
+      const row = document.createElement('div');
+      row.className = 'browser-row';
+      row.innerHTML = `
+        <div class="browser-row-main">
+          <div class="browser-row-top">
+            <span style="color:${skill.color}">${skill.symbol} ${skill.short}</span>
+            <span class="state-chip ${prog.state}">${prog.state.toUpperCase()}</span>
+            ${DATA.hasCloze(card.front) ? `<span class="tiny mono cyan">CLOZE</span>` : ''}
+          </div>
+          <div class="browser-q">${escapeHtml(card.front)}</div>
+        </div>
+        ${isCustom ? `<button type="button" class="del-btn">Delete</button>` : ''}
+      `;
+      const del = row.querySelector('.del-btn');
+      if (del) {
+        del.addEventListener('click', () => {
+          state.customCards = state.customCards.filter(c => c.id !== card.id);
+          delete state.cardProgress[card.id];
+          saveState();
+          renderAll();
+          if (currentCard?.id === card.id) loadNextCard();
+          showToast('Custom card removed.');
+        });
+      }
+      list.appendChild(row);
+    });
+  }
+
   function renderDecksTab() {
     $('decks-total-cards').textContent = `${allCards().length} cards`;
     $('daily-goal-input').value = state.dailyGoal;
+    renderCardBrowser();
   }
 
   function populateSkillSelects() {
     const opts = DATA.STUDY_SKILLS.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
     $('new-card-skill').innerHTML = opts;
     $('import-default-skill').innerHTML = opts;
+    $('browser-skill').innerHTML = `<option value="all">All Systems</option>` + opts;
   }
 
   function switchTab(tabId) {
@@ -949,12 +1210,6 @@
     renderSkillsTab();
     renderFabTab();
     renderDecksTab();
-  }
-
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, ch => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[ch]));
   }
 
   // ── Deck Import Parser (TSV/CSV) ──
@@ -1021,7 +1276,6 @@
 
     $('jump-fab-btn').addEventListener('click', () => switchTab('fab'));
 
-    // Global keyboard shortcuts when on Grind tab
     window.addEventListener('keydown', (e) => {
       if (!$('tab-grind').classList.contains('active')) return;
       const tag = document.activeElement?.tagName;
@@ -1035,7 +1289,6 @@
       }
     });
 
-    // Add single card
     $('add-card-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const skill = $('new-card-skill').value;
@@ -1054,7 +1307,6 @@
       if (!currentCard) loadNextCard();
     });
 
-    // Bulk import pasted
     $('import-btn').addEventListener('click', () => {
       const txt = $('import-text').value;
       const defSkill = $('import-default-skill').value;
@@ -1073,7 +1325,6 @@
       }
     });
 
-    // Bulk import file
     $('import-file').addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -1096,7 +1347,9 @@
       e.target.value = '';
     });
 
-    // Daily goal setting
+    $('browser-search').addEventListener('input', renderCardBrowser);
+    $('browser-skill').addEventListener('change', renderCardBrowser);
+
     $('daily-goal-input').addEventListener('change', (e) => {
       const val = Math.max(5, Math.min(200, Math.round(Number(e.target.value) || 20)));
       state.dailyGoal = val;
@@ -1105,7 +1358,6 @@
       renderDailyStrip();
     });
 
-    // Export backup JSON
     $('export-btn').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -1117,7 +1369,6 @@
       showToast('Backup exported!');
     });
 
-    // Inline Reset Confirm (no alert/confirm)
     $('reset-arm-btn').addEventListener('click', () => {
       $('reset-confirm-bar').classList.remove('hidden');
     });
@@ -1143,7 +1394,6 @@
   loadNextCard();
   requestAnimationFrame(drawScene);
 
-  // Register offline service worker (fails gracefully on file:// or non-HTTPS)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }

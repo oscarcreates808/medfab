@@ -100,6 +100,7 @@ window.MEDFAB_DATA = (() => {
       tier: 1,
       reqTotalLevel: 7,
       accent: '#d47a4a',
+      bg: './assets/bg-copper.jpg',
       xpMult: 1.0,
       drops: [
         { item: 'copper_ore', min: 1, max: 3, weight: 60 },
@@ -112,7 +113,8 @@ window.MEDFAB_DATA = (() => {
       name: 'Silica Quarry',
       tier: 2,
       reqTotalLevel: 10,
-      accent: '#c9bfae',
+      accent: '#d8e4ee',
+      bg: './assets/bg-silica.jpg',
       xpMult: 1.15,
       drops: [
         { item: 'silica', min: 2, max: 4, weight: 58 },
@@ -127,6 +129,7 @@ window.MEDFAB_DATA = (() => {
       tier: 3,
       reqTotalLevel: 16,
       accent: '#e2b24f',
+      bg: './assets/bg-gold.jpg',
       xpMult: 1.35,
       drops: [
         { item: 'gold_ore', min: 1, max: 3, weight: 46 },
@@ -141,6 +144,7 @@ window.MEDFAB_DATA = (() => {
       tier: 4,
       reqTotalLevel: 26,
       accent: '#5ec2d6',
+      bg: './assets/bg-cleanroom.jpg',
       xpMult: 1.6,
       drops: [
         { item: 'rare_earth', min: 1, max: 2, weight: 38 },
@@ -364,6 +368,43 @@ window.MEDFAB_DATA = (() => {
     return { item: node.drops[0].item, qty: 1 };
   }
 
+  // ── AI Medical Compute Rack Milestones ──
+  const RACK_MILESTONES = [
+    { tflops: 18,   title: 'ECG Rhythm Classifier',   icon: '♥' },
+    { tflops: 100,  title: 'Radiology Triage Node',   icon: '◎' },
+    { tflops: 300,  title: 'Path Slide Segmenter',    icon: '◆' },
+    { tflops: 750,  title: 'Protein Folding Array',   icon: '⬡' },
+    { tflops: 2000, title: 'MedH100 Attending AI',    icon: '⬕' }
+  ];
+
+  const CLOZE_RE = /\{\{c\d+::([^:}]+)(?:::([^}]+))?\}\}/gi;
+
+  function escapeHtmlText(str) {
+    return String(str).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function hasCloze(text) {
+    CLOZE_RE.lastIndex = 0;
+    return CLOZE_RE.test(String(text || ''));
+  }
+
+  function formatClozeFront(text) {
+    const safe = escapeHtmlText(text || '');
+    return safe.replace(/\{\{c\d+::([^:}]+)(?:::([^}]+))?\}\}/gi, (_m, _ans, hint) => {
+      const label = hint ? hint.trim() : '...';
+      return `<span class="cloze-blank">[ ${label} ]</span>`;
+    });
+  }
+
+  function formatClozeRevealed(text) {
+    const safe = escapeHtmlText(text || '');
+    return safe.replace(/\{\{c\d+::([^:}]+)(?:::([^}]+))?\}\}/gi, (_m, ans) => {
+      return `<span class="cloze-reveal">${ans.trim()}</span>`;
+    });
+  }
+
   return {
     SKILLS,
     SKILL_MAP,
@@ -375,12 +416,16 @@ window.MEDFAB_DATA = (() => {
     NODE_MAP,
     RECIPES,
     COLLECTION_LOG,
+    RACK_MILESTONES,
     getLevelForXp,
     getLevelProgress,
     defaultProgress,
     computeNextSrs,
     previewIntervals,
     formatInterval,
-    rollDrop
+    rollDrop,
+    hasCloze,
+    formatClozeFront,
+    formatClozeRevealed
   };
 })();

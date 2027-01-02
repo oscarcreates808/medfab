@@ -8,12 +8,12 @@
 
   <!-- PWA & iOS Home Screen -->
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="MedFab" />
-  <meta name="theme-color" content="#14161a" />
+  <meta name="theme-color" content="#121418" />
 
   <!-- Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -27,7 +27,7 @@
     <!-- Top Compact Status Header -->
     <header class="topbar">
       <div class="brand">
-        <img src="./icon.svg" alt="MedFab icon" class="brand-icon" width="28" height="28" />
+        <img src="./assets/icon-192.png" alt="MedFab icon" class="brand-icon" width="32" height="32" />
         <div class="brand-text">
           <h1>MedFab</h1>
           <span class="brand-sub" id="rack-tflops-badge">0 TFLOPS</span>
@@ -53,7 +53,7 @@
     <main class="main-content">
       <!-- ── TAB 1: GRIND (STUDY) ── -->
       <section id="tab-grind" class="tab-panel active" aria-label="Study and grind">
-        <!-- Live Mining / Fab Scene -->
+        <!-- Live Illustrated Mining / Fab Scene -->
         <div class="scene-card">
           <div class="scene-header">
             <div class="scene-title-wrap">
@@ -64,14 +64,20 @@
           </div>
 
           <div class="scene-viewport">
-            <canvas id="scene-canvas" width="680" height="176" aria-label="Animated mining and chip fabrication scene"></canvas>
+            <canvas id="scene-canvas" width="760" height="240" aria-label="Animated pixel-art mining and chip fabrication scene"></canvas>
+            <div class="scene-vignette" aria-hidden="true"></div>
+            <div class="scene-node-hud mono" id="scene-node-hud">1.0× XP</div>
             <div class="floating-layer" id="floating-layer" aria-hidden="true"></div>
+            <div class="levelup-banner hidden" id="levelup-banner" aria-live="assertive">
+              <span class="lvlup-kicker">CONGRATULATIONS!</span>
+              <strong id="lvlup-text">Cardiology is now Level 2!</strong>
+            </div>
           </div>
 
           <div class="daily-strip">
             <div class="daily-meta">
               <span id="daily-label">Daily Grind: <strong>0 / 20</strong></span>
-              <span class="mono muted" id="due-count-label">42 due</span>
+              <span class="mono muted" id="due-count-label">60 due</span>
             </div>
             <div class="progress-track">
               <div class="progress-fill gold-fill" id="daily-progress-fill" style="width:0%"></div>
@@ -162,7 +168,7 @@
         <div class="panel-intro">
           <div>
             <h2>Skills</h2>
-            <p class="muted">OSRS-style exponential curve. Early levels pop fast; Lv. 99 is true attending-tier mastery.</p>
+            <p class="muted">OSRS exponential curve — Lv. 2 pops fast, and Lv. 92 is exactly halfway to Lv. 99.</p>
           </div>
           <div class="total-summary">
             <div class="summary-num mono" id="skills-total-level">7 / 693</div>
@@ -194,20 +200,32 @@
 
       <!-- ── TAB 3: FAB LAB (BANK, RACK, RECIPES, LOG) ── -->
       <section id="tab-fab" class="tab-panel" aria-label="Fab Lab and GPU rack">
-        <!-- AI Medical Compute Rack -->
-        <div class="rack-card">
-          <div class="rack-header">
-            <div>
-              <span class="scene-eyebrow">AI MEDICAL CLUSTER</span>
-              <h2>Compute Rack</h2>
+        <!-- AI Medical Compute Rack (with pixel-art supercomputer backdrop) -->
+        <div class="rack-card has-bg">
+          <div class="rack-bg-layer" aria-hidden="true"></div>
+          <div class="rack-content">
+            <div class="rack-header">
+              <div>
+                <span class="scene-eyebrow">AI MEDICAL CLUSTER</span>
+                <h2>Compute Rack</h2>
+              </div>
+              <div class="rack-power">
+                <span class="mono gold rack-tflops" id="rack-tflops-big">0</span>
+                <span class="muted tiny">TFLOPS</span>
+              </div>
             </div>
-            <div class="rack-power">
-              <span class="mono gold rack-tflops" id="rack-tflops-big">0</span>
-              <span class="muted tiny">TFLOPS</span>
+            <div class="rack-slots" id="rack-slots" aria-label="8 GPU rack slots"></div>
+            <div class="milestone-bar-wrap">
+              <div class="daily-meta">
+                <span class="tiny" id="rack-milestone-label">Next AI Model: <strong>ECG Rhythm Classifier</strong></span>
+                <span class="mono tiny cyan" id="rack-milestone-target">0 / 18 TF</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill cyan-fill" id="rack-milestone-fill" style="width:0%"></div>
+              </div>
             </div>
+            <div class="milestone-chips" id="rack-milestone-chips"></div>
           </div>
-          <div class="rack-slots" id="rack-slots" aria-label="8 GPU rack slots"></div>
-          <p class="rack-caption muted" id="rack-caption">Craft GPUs below to populate your 8-slot AI diagnostics rack.</p>
         </div>
 
         <!-- Bank Inventory -->
@@ -243,9 +261,9 @@
         <div class="panel-intro">
           <div>
             <h2>Decks &amp; Import</h2>
-            <p class="muted">Starts with 42 high-yield USMLE cards. Add your own or paste TSV/CSV exports straight from Anki.</p>
+            <p class="muted">Starts with 60 high-yield USMLE cards (with cloze deletions). Add custom cards or paste TSV/CSV exports from Anki.</p>
           </div>
-          <span class="mono muted" id="decks-total-cards">42 cards</span>
+          <span class="mono muted" id="decks-total-cards">60 cards</span>
         </div>
 
         <!-- Add Single Card -->
@@ -257,16 +275,16 @@
               <select id="new-card-skill"></select>
             </div>
             <div class="field-row">
-              <label for="new-card-front">Question (Front)</label>
-              <textarea id="new-card-front" rows="2" placeholder="e.g., First-line treatment for acute gout flare in CKD?" required></textarea>
+              <label for="new-card-front">Question (Front) — supports <code>{{c1::cloze}}</code></label>
+              <textarea id="new-card-front" rows="2" placeholder="e.g., First-line treatment for acute gout flare in CKD is {{c1::oral steroids}}." required></textarea>
             </div>
             <div class="field-row">
-              <label for="new-card-back">Answer (Back)</label>
-              <textarea id="new-card-back" rows="2" placeholder="e.g., Oral corticosteroids (avoid NSAIDs in CKD)." required></textarea>
+              <label for="new-card-back">Answer (Back / Extra note)</label>
+              <textarea id="new-card-back" rows="2" placeholder="e.g., Avoid NSAIDs in CKD and adjust colchicine dose." required></textarea>
             </div>
             <div class="field-row">
               <label for="new-card-pearl">Clinical Pearl (optional)</label>
-              <input id="new-card-pearl" type="text" placeholder="e.g., Colchicine also requires renal dose reduction." />
+              <input id="new-card-pearl" type="text" placeholder="e.g., Negatively birefringent needle-shaped crystals." />
             </div>
             <button class="btn-primary" type="submit">Add to Deck</button>
           </form>
@@ -282,7 +300,7 @@
           </div>
           <div class="field-row">
             <label for="import-text">Paste cards</label>
-            <textarea id="import-text" rows="4" placeholder="What enzyme does statin inhibit?&#9;HMG-CoA reductase&#9;pharm&#9;Check LFTs if symptomatic"></textarea>
+            <textarea id="import-text" rows="3" placeholder="Statins inhibit {{c1::HMG-CoA reductase}}&#9;Rate-limiting cholesterol step&#9;pharm"></textarea>
           </div>
           <div class="btn-row">
             <button class="btn-primary" id="import-btn" type="button">Import Pasted Cards</button>
@@ -290,6 +308,19 @@
             <input id="import-file" type="file" accept=".csv,.tsv,.txt" hidden />
           </div>
           <p class="form-msg" id="import-msg"></p>
+        </div>
+
+        <!-- Card Browser / Manager -->
+        <div class="form-card">
+          <div class="section-head">
+            <h3>Card Browser</h3>
+            <span class="mono muted tiny" id="browser-count">60 shown</span>
+          </div>
+          <div class="browser-controls">
+            <input id="browser-search" type="text" placeholder="Search questions, answers, pearls…" />
+            <select id="browser-skill"></select>
+          </div>
+          <div class="browser-list" id="browser-list"></div>
         </div>
 
         <!-- Settings & Backup -->

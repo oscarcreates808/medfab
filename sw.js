@@ -1,4 +1,4 @@
-const CACHE_NAME = 'medfab-v1';
+const CACHE_NAME = 'medfab-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -7,7 +7,15 @@ const ASSETS = [
   './game.js',
   './app.js',
   './manifest.json',
-  './icon.svg'
+  './icon.svg',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
+  './assets/apple-touch-icon.png',
+  './assets/bg-copper.jpg',
+  './assets/bg-silica.jpg',
+  './assets/bg-gold.jpg',
+  './assets/bg-cleanroom.jpg',
+  './assets/bg-rack.jpg'
 ];
 
 self.addEventListener('install', (event) => {
